@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Angry Protons: движение протона в магнитном поле</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/dom.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/physics.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="js/graphs.js" defer></script>
+  <script src="js/controller.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <h1>Angry Protons</h1>
+        <p class="hero-text">Запуск протона в магнитное поле.</p>
+      </div>
+    </header>
+
+    <section class="layout" aria-label="Панель симуляции">
+      <div class="main-column">
+        <div class="simulation-panel">
+          <canvas id="simulationCanvas" width="1080" height="520" aria-label="Симуляция движения протона"></canvas>
+        </div>
+
+        <section class="graphs" aria-label="Графики скорости и ускорения">
+          <div class="graph-panel">
+            <h2>Скорость</h2>
+            <canvas id="speedCanvas" width="460" height="150" aria-label="График скорости от времени"></canvas>
+          </div>
+          <div class="graph-panel">
+            <h2>Ускорение</h2>
+            <canvas id="accelCanvas" width="460" height="150" aria-label="График ускорения от времени"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <aside class="controls-panel" aria-label="Параметры запуска">
+        <h2>Параметры</h2>
+
+        <label class="control">
+          <span class="hint" title="v0 — начальная скорость протона при запуске. Чем больше v0, тем быстрее частица летит к цели.">Начальная скорость v0 <strong id="v0Value"></strong></span>
+          <div class="input-row">
+            <input id="v0Input" type="range" min="60" max="360" step="1" value="220">
+            <input id="v0Number" type="number" min="60" max="360" step="1" value="220" aria-label="Начальная скорость">
+          </div>
+        </label>
+
+        <label class="control">
+          <span class="hint" title="Угол задаёт направление начальной скорости относительно горизонтали.">Угол запуска <strong id="angleValue"></strong></span>
+          <div class="input-row">
+            <input id="angleInput" type="range" min="-35" max="65" step="1" value="-7">
+            <input id="angleNumber" type="number" min="-35" max="65" step="1" value="-7" aria-label="Угол запуска">
+          </div>
+        </label>
+
+        <label class="control">
+          <span class="hint" title="B — индукция магнитного поля. Знак меняет направление изгиба траектории.">Магнитное поле B <strong id="bValue"></strong></span>
+          <div class="input-row">
+            <input id="bInput" type="range" min="-1.4" max="1.4" step="0.01" value="0.50">
+            <input id="bNumber" type="number" min="-1.4" max="1.4" step="0.01" value="0.50" aria-label="Магнитное поле">
+          </div>
+        </label>
+
+        <label class="control">
+          <span class="hint" title="k — нормированный коэффициент q/m. Чем он больше, тем сильнее магнитное поле отклоняет протон.">Коэффициент q/m, k <strong id="kValue"></strong></span>
+          <div class="input-row">
+            <input id="kInput" type="range" min="0" max="1.8" step="0.01" value="1.00">
+            <input id="kNumber" type="number" min="0" max="1.8" step="0.01" value="1.00" aria-label="Коэффициент q/m">
+          </div>
+        </label>
+
+        <label class="control">
+          <span class="hint" title="dt — шаг расчёта. Меньший шаг даёт более плавную и точную траекторию.">Шаг времени dt <strong id="dtValue"></strong></span>
+          <div class="input-row">
+            <input id="dtInput" type="range" min="0.005" max="0.045" step="0.001" value="0.016">
+            <input id="dtNumber" type="number" min="0.005" max="0.045" step="0.001" value="0.016" aria-label="Шаг времени">
+          </div>
+        </label>
+
+        <fieldset class="target-control">
+          <legend class="hint" title="Координаты центра цели на поле симуляции. X растёт вправо, Y растёт вниз.">Цель (x, y)</legend>
+          <label>
+            <span>x</span>
+            <input id="targetXInput" type="number" min="700" max="1040" step="1" value="955" aria-label="Координата цели x">
+          </label>
+          <label>
+            <span>y</span>
+            <input id="targetYInput" type="number" min="40" max="480" step="1" value="250" aria-label="Координата цели y">
+          </label>
+        </fieldset>
+
+        <div class="button-grid">
+          <button id="startButton" type="button" class="primary">Старт</button>
+          <button id="pauseButton" type="button">Пауза</button>
+          <button id="resetButton" type="button">Сброс</button>
+          <button id="clearButton" type="button">Очистить траекторию</button>
+        </div>
+
+        <dl class="readout">
+          <div>
+            <dt class="hint" title="t — время с момента запуска.">t</dt>
+            <dd id="timeReadout">0.00 с</dd>
+          </div>
+          <div>
+            <dt class="hint" title="v — текущий модуль скорости протона.">v</dt>
+            <dd id="speedReadout">0.0</dd>
+          </div>
+          <div>
+            <dt class="hint" title="a — текущий модуль ускорения. Вне магнитного поля он равен нулю.">a</dt>
+            <dd id="accelReadout">0.0</dd>
+          </div>
+        </dl>
+
+        <p id="message" class="message-line" aria-live="polite">Настройте запуск и нажмите «Старт».</p>
+      </aside>
+    </section>
+
+    <section class="lab-description" aria-label="Описание лабораторной работы">
+      <article>
+        <h2>Физическое явление</h2>
+        <p>
+          В этой модели протон запускается в область однородного магнитного поля. Вне поля он движется по прямой,
+          а внутри поля на него действует магнитная составляющая силы Лоренца. Эта сила направлена перпендикулярно
+          скорости, поэтому она меняет направление движения, но не изменяет модуль скорости.
+        </p>
+        <p>
+          Из-за этого траектория протона в магнитном поле изгибается. Если подобрать начальную скорость, угол запуска,
+          поле B и коэффициент q/m, можно попасть в цель, как в задаче Angry Birds.
+        </p>
+      </article>
+
+      <article>
+        <h2>Формулы</h2>
+        <ul class="formula-list">
+          <li><code>F = q(v x B)</code> — сила Лоренца для заряженной частицы.</li>
+          <li><code>a = F / m</code>, поэтому в модели используется коэффициент <code>k = q / m</code>.</li>
+          <li><code>ax = k * vy * B</code>, <code>ay = -k * vx * B</code> — ускорение в двумерной модели.</li>
+          <li><code>v = sqrt(vx² + vy²)</code> — модуль скорости, который в магнитном поле остаётся постоянным.</li>
+          <li><code>a = sqrt(ax² + ay²)</code> — модуль ускорения, который виден на графике <code>a(t)</code>.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
